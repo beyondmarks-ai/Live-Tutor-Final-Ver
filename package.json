@@ -1,0 +1,43 @@
+{
+  "name": "studybuddy-ai",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "upload:ncert": "ts-node scripts/bulkUploadNCERT.ts",
+    "upload:metadata": "ts-node scripts/addMetadata.ts",
+    "upload:chapters": "ts-node scripts/bulkUploadWithChapters.ts",
+    "clean:library": "ts-node scripts/cleanLibrary.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^1.36.0",
+    "@tailwindcss/typography": "^0.5.19",
+    "dotenv": "^17.2.3",
+    "firebase": "^12.8.0",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^2.5.1",
+    "katex": "^0.16.27",
+    "konva": "^10.2.0",
+    "lucide-react": "^0.562.0",
+    "openai": "^6.16.0",
+    "pdfjs-dist": "4.0.379",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "react-konva": "^19.2.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "roughjs": "^4.6.6",
+    "use-image": "^1.1.4"
+  },
+  "devDependencies": {
+    "@types/fabric": "^5.3.11",
+    "@types/node": "^22.19.7",
+    "@vitejs/plugin-react": "^5.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.0"
+  }
+}

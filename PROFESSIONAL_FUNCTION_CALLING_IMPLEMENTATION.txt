@@ -1,0 +1,200 @@
+// 🚀 PROFESSIONAL IMPLEMENTATION: GEMINI FUNCTION CALLING
+// This is the MOST RELIABLE approach for whiteboard notes
+
+// ============================================
+// STEP 1: Add Tool Definition to Session Config
+// ============================================
+
+// Find where you create the session (around line 430)
+// Update the ai.live.connect() call:
+
+const sessionPromise = ai.live.connect({
+  model: 'gemini-2.5-flash-native-audio-preview-12-2025',
+  config: {
+    systemInstruction: systemInstruction,
+    
+    // ADD THIS: Tool definition
+    tools: [{
+      functionDeclarations: [{
+        name: 'write_note',
+        description: 'Write an important educational point to the whiteboard for student study notes',
+        parameters: {
+          type: 'object',
+          properties: {
+            type: {
+              type: 'string',
+              enum: ['topic', 'definition', 'example', 'important', 'category', 'formula'],
+              description: 'Type of note: topic=main subject, definition=what is X, example=real examples, important=key facts, category=types/classifications, formula=equations'
+            },
+            content: {
+              type: 'string',
+              description: 'The note content - keep it short and concise, maximum 80 characters'
+            },
+            emoji: {
+              type: 'string',
+              enum: ['📚', '💡', '✨', '⚡', '🔹', '🎯'],
+              description: 'Emoji to use: 📚=topic, 💡=definition, ✨=example, ⚡=important, 🔹=category, 🎯=formula'
+            }
+          },
+          required: ['type', 'content', 'emoji']
+        }
+      }]
+    }]
+  },
+  
+  callbacks: {
+    // ... existing callbacks (onopen, etc.)
+  }
+});
+
+
+// ============================================
+// STEP 2: Handle Function Calls in onmessage
+// ============================================
+
+// Find the onmessage callback (around line 450)
+// Add this BEFORE the existing outputTranscription handling:
+
+onmessage: async (msg: LiveServerMessage) => {
+  // HANDLE FUNCTION CALLS (Tool Calls)
+  if (msg.serverContent?.toolCall) {
+    const toolCall = msg.serverContent.toolCall;
+    
+    if (toolCall.functionCalls && Array.isArray(toolCall.functionCalls)) {
+      toolCall.functionCalls.forEach((call: any) => {
+        if (call.name === 'write_note') {
+          const { type, content, emoji } = call.args;
+          
+          console.log('✅ AI WROTE NOTE:', { type, content, emoji });
+          
+          // Determine which zone to write to
+          const zone = type === 'topic' ? 'HEADER' : 'CORE';
+          
+          // Write to whiteboard
+          updateBoard({
+            zone,
+            type: 'text',
+            content: `${emoji} ${content}`
+          });
+          
+          console.log('📝 Note added to whiteboard!');
+        }
+      });
+    }
+  }
+  
+  // ... rest of existing onmessage code (outputTranscription, etc.)
+},
+
+
+// ============================================
+// STEP 3: Update System Instruction
+// ============================================
+
+// Replace the systemInstruction (around line 404) with this:
+
+const systemInstruction = `You are "StudyBuddy Professional Coaching Tutor".
+CURRENT PAGE: Page ${file.currentPage} of "${file.name}".
+
+🎯 YOUR JOB: TEACH & WRITE NOTES USING write_note()
+
+YOU HAVE A POWERFUL TOOL: write_note(type, content, emoji)
+
+Use this tool to write important points to the whiteboard as you teach.
+The whiteboard helps students study and review.
+
+WHEN TO USE write_note():
+
+1. **At Start - Write Topic:**
+   write_note({type: 'topic', content: 'Resources', emoji: '📚'})
+
+2. **When Defining - Write Definition:**
+   write_note({type: 'definition', content: 'Resource: Anything satisfying needs', emoji: '💡'})
+
+3. **When Categorizing - Write Category:**
+   write_note({type: 'category', content: 'Types: Biotic & Abiotic', emoji: '🔹'})
+
+4. **When Giving Examples - Write Example:**
+   write_note({type: 'example', content: 'Water, air, minerals', emoji: '✨'})
+
+5. **When Highlighting Importance - Write Important:**
+   write_note({type: 'important', content: 'Must be accessible & feasible', emoji: '⚡'})
+
+6. **When Showing Formula - Write Formula:**
+   write_note({type: 'formula', content: 'E = mc²', emoji: '🎯'})
+
+TEACHING & WRITING FLOW:
+
+1. **Introduce Topic:**
+   "Namaste! Aaj hum Resources seekhenge."
+   → write_note({type: 'topic', content: 'Resources', emoji: '📚'})
+
+2. **Define Concept:**
+   "Resource kya hai? Resource wo hai jo hamari needs ko satisfy kare."
+   → write_note({type: 'definition', content: 'Resource: Anything satisfying needs', emoji: '💡'})
+
+3. **Give Examples:**
+   "For example, paani, hawa, minerals - ye sab resources hain."
+   → write_note({type: 'example', content: 'Water, air, minerals', emoji: '✨'})
+
+4. **Explain Categories:**
+   "Do main types hain - Biotic aur Abiotic."
+   → write_note({type: 'category', content: 'Types: Biotic & Abiotic', emoji: '🔹'})
+
+5. **Highlight Important Points:**
+   "Important baat ye hai ki resource must be technologically accessible."
+   → write_note({type: 'important', content: 'Must be tech accessible', emoji: '⚡'})
+
+RULES FOR WRITING:
+- Write notes AS you teach (real-time)
+- Keep content SHORT (max 80 characters)
+- Use CORRECT emoji for each type
+- Write 3-5 notes per minute
+- Don't write meta-commentary
+- Don't mention the whiteboard in speech
+
+TEACHING STYLE:
+- Speak in natural Hinglish
+- Be engaging and enthusiastic
+- Use simple language
+- Give real-life examples
+- Ask questions: "Samjh aa raha hai?"
+- Make it interactive
+
+REMEMBER:
+- Use write_note() frequently as you teach
+- This creates perfect study notes
+- Students can review the whiteboard later
+- Keep notes concise and clear
+- Focus on important information only`;
+
+
+// ============================================
+// STEP 4: Remove Old Extraction Code (Optional)
+// ============================================
+
+// You can now remove or comment out:
+// - parseDrawCommand function
+// - extractNotesFromBuffer function  
+// - autoExtractAndWrite function
+// - All buffer-related code
+
+// The function calling approach is cleaner and more reliable!
+
+
+// ============================================
+// TESTING
+// ============================================
+
+// After implementing:
+// 1. Start a Live Session
+// 2. Watch console for: "✅ AI WROTE NOTE:"
+// 3. Check whiteboard updates in real-time
+// 4. Verify emojis are correct
+// 5. Confirm no duplicates
+
+// Expected console output:
+// ✅ AI WROTE NOTE: { type: 'topic', content: 'Resources', emoji: '📚' }
+// 📝 Note added to whiteboard!
+// ✅ AI WROTE NOTE: { type: 'definition', content: 'Resource: Anything satisfying needs', emoji: '💡' }
+// 📝 Note added to whiteboard!

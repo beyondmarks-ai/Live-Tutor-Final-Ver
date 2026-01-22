@@ -1,0 +1,8 @@
+{
+  "name": "StudyBuddy AI",
+  "description": "An AI-powered academic assistant that analyzes study materials, provides summaries, contextual explanations (like TMKOC style), and interactive live tutoring.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

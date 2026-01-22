@@ -1,0 +1,215 @@
+// 🚀 HYBRID SYSTEM: Gemini Live + OpenAI Notes Generation
+// Gemini = Interactive Teaching | OpenAI = Perfect Notes
+
+// ============================================
+// STEP 1: Install OpenAI SDK
+// ============================================
+// Run: npm install openai
+
+// ============================================
+// STEP 2: Add OpenAI Service
+// ============================================
+// Create: services/openaiService.ts
+
+import OpenAI from 'openai';
+
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY, // Add to .env.local
+  dangerouslyAllowBrowser: true // For client-side usage
+});
+
+export async function generatePageNotes(pageContent: string, pageNumber: number): Promise<string[]> {
+  const prompt = `You are an expert educational note-maker. Create comprehensive, easy-to-understand study notes from the following PDF page content.
+
+REQUIREMENTS:
+- Use emojis for visual appeal (📚 💡 🔹 ✨ ⚡ 🎯)
+- Make it conceptually clear
+- Use bullet points
+- Include real-life examples wherever relevant
+- Keep it concise but complete
+- Easy for children to understand
+- Cover ALL important points
+
+EMOJI GUIDE:
+📚 = Main topics/headings
+💡 = Definitions/key concepts
+🔹 = Important points/facts
+✨ = Examples (especially real-life)
+⚡ = Must-remember/critical info
+🎯 = Formulas/equations
+
+FORMAT:
+Return an array of note strings, each starting with an emoji.
+
+EXAMPLE OUTPUT:
+[
+  "📚 Resources in Our Environment",
+  "💡 Resource: Anything that satisfies our needs",
+  "🔹 Must be technologically accessible",
+  "🔹 Must be economically feasible",
+  "✨ Real-life example: Water is a resource because we need it daily",
+  "⚡ Humans transform nature into resources using technology"
+]
+
+PAGE ${pageNumber} CONTENT:
+${pageContent}
+
+Generate comprehensive notes:`;
+
+  try {
+    const response = await openai.chat.completions.create({
+      model: 'gpt-4-turbo-preview', // or 'gpt-4' or 'gpt-3.5-turbo'
+      messages: [
+        {
+          role: 'system',
+          content: 'You are an expert educational note-maker who creates perfect study notes with emojis, real-life examples, and clear explanations for students.'
+        },
+        {
+          role: 'user',
+          content: prompt
+        }
+      ],
+      temperature: 0.7,
+      max_tokens: 2000
+    });
+
+    const notesText = response.choices[0].message.content || '';
+    
+    // Parse the response into array of notes
+    const notes = notesText
+      .split('\n')
+      .filter(line => line.trim().length > 0)
+      .filter(line => /^[📚💡🔹✨⚡🎯]/.test(line.trim())); // Only lines starting with emoji
+    
+    return notes;
+  } catch (error) {
+    console.error('Error generating notes with OpenAI:', error);
+    return [];
+  }
+}
+
+
+// ============================================
+// STEP 3: Update LiveSession.tsx
+// ============================================
+
+import { generatePageNotes } from '../services/openaiService';
+
+// Add state for generated notes
+const [pageNotes, setPageNotes] = useState<string[]>([]);
+const [isGeneratingNotes, setIsGeneratingNotes] = useState(false);
+
+// Function to generate and display notes
+const generateAndDisplayNotes = async () => {
+  if (!file) return;
+  
+  setIsGeneratingNotes(true);
+  console.log('🤖 Generating notes with OpenAI for page', file.currentPage);
+  
+  try {
+    // Get page content (you already have this from PDF rendering)
+    const pageContent = file.pageContent || file.name; // Use actual page text
+    
+    // Generate notes with OpenAI
+    const notes = await generatePageNotes(pageContent, file.currentPage);
+    
+    console.log('✅ Generated', notes.length, 'notes');
+    
+    // Add page separator if not first page
+    if (file.currentPage > 1) {
+      updateBoard({
+        zone: 'CORE',
+        type: 'text',
+        content: `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n📄 PAGE ${file.currentPage}\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`
+      });
+    }
+    
+    // Add all notes to whiteboard
+    notes.forEach(note => {
+      updateBoard({
+        zone: 'CORE',
+        type: 'text',
+        content: note
+      });
+    });
+    
+    setPageNotes(notes);
+    console.log('📝 Notes added to whiteboard!');
+  } catch (error) {
+    console.error('Error generating notes:', error);
+  } finally {
+    setIsGeneratingNotes(false);
+  }
+};
+
+// Add button to trigger note generation
+// In your JSX, add this button:
+<button
+  onClick={generateAndDisplayNotes}
+  disabled={isGeneratingNotes}
+  className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg font-bold hover:from-purple-500 hover:to-indigo-500 transition-all disabled:opacity-50"
+>
+  {isGeneratingNotes ? (
+    <>
+      <span className="animate-spin mr-2">⚙️</span>
+      Generating Notes...
+    </>
+  ) : (
+    <>
+      <span className="mr-2">🤖</span>
+      Generate Page Notes (AI)
+    </>
+  )}
+</button>
+
+
+// ============================================
+// STEP 4: Auto-generate on page change
+// ============================================
+
+// Add useEffect to auto-generate when page changes
+useEffect(() => {
+  if (file && isActive) {
+    // Auto-generate notes when page changes
+    generateAndDisplayNotes();
+  }
+}, [file?.currentPage]);
+
+
+// ============================================
+// STEP 5: Update Gemini System Instruction
+// ============================================
+
+const systemInstruction = `You are "StudyBuddy Interactive Tutor".
+CURRENT PAGE: Page ${file.currentPage} of "${file.name}".
+
+🎯 YOUR JOB: TEACH INTERACTIVELY
+
+FOCUS ON:
+- Explain concepts in simple Hinglish
+- Give real-life examples
+- Ask questions: "Samjh aa raha hai?"
+- Answer student doubts
+- Make it engaging and fun
+- Use simple language
+
+DON'T WORRY ABOUT:
+- Writing notes (AI system handles this)
+- Creating summaries (done automatically)
+- Whiteboard management (automated)
+
+JUST TEACH:
+"Dekho, Resource kya hota hai? Simple hai - jo tumhari needs satisfy kare.
+For example, paani chahiye? Paani ek resource hai.
+Samjh aa raha hai? Koi doubt?"
+
+The notes are generated automatically by a separate AI system.
+You focus on teaching and engaging with the student.`;
+
+
+// ============================================
+// STEP 6: Add to .env.local
+// ============================================
+
+// Add your OpenAI API key:
+OPENAI_API_KEY=sk-your-openai-api-key-here

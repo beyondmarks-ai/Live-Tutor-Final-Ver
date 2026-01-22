@@ -1,0 +1,96 @@
+// This is the new handleGenerateNotes implementation
+// Copy this into App.tsx to replace the existing handleGenerateNotes function
+
+const handleGenerateNotes = async () => {
+  if (!file) return;
+  
+  // Start scanning animation
+  setIsScanning(true);
+  setScanProgress(0);
+  setLoading(true);
+  setMode(AnalysisMode.NOTE);
+  setGeneratedNotes('');
+  
+  try {
+    // Scanning animation (0-100% over 2 seconds)
+    const scanInterval = setInterval(() => {
+      setScanProgress(prev => {
+        if (prev >= 100) {
+          clearInterval(scanInterval);
+          return 100;
+        }
+        return prev + 5;
+      });
+    }, 100);
+    
+    // Wait for scan animation
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    setIsScanning(false);
+    
+    // Generate notes using OpenAI
+    const { generateProfessionalNotes } = await import('./services/notesService');
+    const result = await generateProfessionalNotes(
+      file.base64,
+      import.meta.env.VITE_OPENAI_API_KEY || ''
+    );
+    
+    if (!result.success) {
+      throw new Error(result.error);
+    }
+    
+    const notesContent = result.notes;
+    
+    // Generate illustrations using Gemini
+    const illustrations: { title: string; imageUrl: string }[] = [];
+    
+    if (notesContent.illustrations && notesContent.illustrations.length > 0) {
+      for (const illust of notesContent.illustrations.slice(0, 2)) {
+        try {
+          const imageUrl = await generateImage(illust.prompt);
+          if (imageUrl) {
+            illustrations.push({
+              title: illust.title,
+              imageUrl: imageUrl
+            });
+          }
+        } catch (e) {
+          console.error('Illustration generation failed:', e);
+        }
+      }
+    }
+    
+    // Format the final notes with markdown
+    let formattedNotes = `# ${notesContent.title}\n\n*${notesContent.subtitle}*\n\n---\n\n`;
+    
+    // Add key points
+    formattedNotes += `## 📚 Key Concepts\n\n`;
+    notesContent.keyPoints.forEach((point: any) => {
+      formattedNotes += `### ${point.emoji} ${point.heading}\n\n${point.content}\n\n`;
+    });
+    
+    // Add formulas if any
+    if (notesContent.formulas && notesContent.formulas.length > 0) {
+      formattedNotes += `\n## 📐 Important Formulas\n\n`;
+      notesContent.formulas.forEach((formula: any) => {
+        formattedNotes += `**${formula.emoji} ${formula.name}**\n\n\`\`\`\n${formula.formula}\n\`\`\`\n\n*${formula.explanation}*\n\n`;
+      });
+    }
+    
+    // Add illustrations
+    if (illustrations.length > 0) {
+      formattedNotes += `\n## 🎨 Visual Aids\n\n`;
+      illustrations.forEach(illust => {
+        formattedNotes += `### ${illust.title}\n\n![${illust.title}](${illust.imageUrl})\n\n`;
+      });
+    }
+    
+    setGeneratedNotes(formattedNotes);
+    
+  } catch (e: any) {
+    console.error('Notes generation error:', e);
+    setGeneratedNotes(`❌ **Error generating notes**\n\n${e.message}\n\nPlease ensure your OpenAI API key is configured in .env.local as VITE_OPENAI_API_KEY`);
+    setIsScanning(false);
+  } finally {
+    setLoading(false);
+  }
+};

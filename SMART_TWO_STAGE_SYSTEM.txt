@@ -1,0 +1,160 @@
+// INTELLIGENT TWO-STAGE NOTE-TAKING SYSTEM
+// Add this to LiveSession.tsx
+
+// Stage 1: AI's Internal Note Structure (in memory)
+const noteStructure = useRef({
+  topic: '',
+  mainPoints: [],
+  examples: [],
+  realLifeConnections: [],
+  interactionPoints: [],
+  lastUpdate: Date.now()
+});
+
+// Stage 2: Continuous Note Checker (every 10 seconds)
+const checkAndUpdateNotes = useCallback(() => {
+  const transcript = transcriptBuffer.current.join(' ');
+  
+  if (transcript.length < 20) return;
+  
+  console.log('🔍 [SMART CHECKER] Analyzing for structured notes...');
+  
+  // STEP 1: Extract Topic (if not set)
+  if (!noteStructure.current.topic && !board.HEADER) {
+    const topicMatch = transcript.match(/(?:today|aaj)\s+(?:we|hum)\s+(?:will learn|seekhenge)\s+(?:about\s+)?([^.!?]{10,50})/i);
+    if (topicMatch) {
+      const topic = topicMatch[1].trim();
+      noteStructure.current.topic = topic;
+      
+      updateBoard({
+        zone: 'HEADER',
+        type: 'text',
+        content: `📚 ${topic}`
+      });
+      console.log('📚 TOPIC SET:', topic);
+    }
+  }
+  
+  // STEP 2: Extract Main Points (What is X?, Types, etc.)
+  const sentences = transcript.split(/[.!?]+/).filter(s => s.trim().length > 15);
+  
+  sentences.forEach(sentence => {
+    const lower = sentence.toLowerCase();
+    
+    // Skip meta-commentary
+    if (lower.includes("i'm") || lower.includes("let me") || lower.includes("whiteboard")) return;
+    
+    // PATTERN: Definitions (What is X?)
+    const defMatch = sentence.match(/([A-Z][a-zA-Z\s]{3,30})\s+(?:is|hai|means|matlab)\s+([^,]{15,80})/);
+    if (defMatch) {
+      const point = `💡 ${defMatch[1]}: ${defMatch[2].trim()}`;
+      if (!noteStructure.current.mainPoints.includes(point)) {
+        noteStructure.current.mainPoints.push(point);
+        updateBoard({
+          zone: 'CORE',
+          type: 'text',
+          content: point
+        });
+        console.log('✅ MAIN POINT:', point);
+      }
+    }
+    
+    // PATTERN: Types/Categories
+    else if (lower.includes('types') || lower.includes('categories')) {
+      const point = `🔹 ${sentence.trim()}`;
+      if (!noteStructure.current.mainPoints.includes(point) && sentence.length < 100) {
+        noteStructure.current.mainPoints.push(point);
+        updateBoard({
+          zone: 'CORE',
+          type: 'text',
+          content: point
+        });
+        console.log('✅ CATEGORY:', point);
+      }
+    }
+    
+    // PATTERN: Examples (For example, Jaise)
+    else if (lower.includes('example') || lower.includes('jaise')) {
+      const exampleText = sentence.replace(/(?:for\s+)?example[s]?:?\s*/gi, '').replace(/jaise\s+ki?\s*/gi, '').trim();
+      const point = `✨ ${exampleText}`;
+      if (!noteStructure.current.examples.includes(point) && exampleText.length < 80) {
+        noteStructure.current.examples.push(point);
+        updateBoard({
+          zone: 'CORE',
+          type: 'text',
+          content: point
+        });
+        console.log('✅ EXAMPLE:', point);
+      }
+    }
+    
+    // PATTERN: Real-life connections
+    else if (lower.includes('real life') || lower.includes('everyday') || lower.includes('daily')) {
+      const point = `🌟 ${sentence.trim()}`;
+      if (!noteStructure.current.realLifeConnections.includes(point) && sentence.length < 100) {
+        noteStructure.current.realLifeConnections.push(point);
+        updateBoard({
+          zone: 'CORE',
+          type: 'text',
+          content: point
+        });
+        console.log('✅ REAL-LIFE:', point);
+      }
+    }
+    
+    // PATTERN: Important facts (must, important, zaruri)
+    else if (lower.includes('important') || lower.includes('must') || lower.includes('zaruri')) {
+      const cleanText = sentence.replace(/(?:it is |this is )?(?:important|zaruri)\s+(?:that |to |ki )?/gi, '').trim();
+      const point = `⚡ ${cleanText}`;
+      if (!noteStructure.current.mainPoints.includes(point) && cleanText.length < 100) {
+        noteStructure.current.mainPoints.push(point);
+        updateBoard({
+          zone: 'CORE',
+          type: 'text',
+          content: point
+        });
+        console.log('✅ IMPORTANT:', point);
+      }
+    }
+  });
+  
+  // Clear buffer after processing
+  transcriptBuffer.current = [];
+  noteStructure.current.lastUpdate = Date.now();
+  
+  console.log('✅ [SMART CHECKER] Update complete!');
+  console.log('📊 Structure:', {
+    topic: noteStructure.current.topic,
+    mainPoints: noteStructure.current.mainPoints.length,
+    examples: noteStructure.current.examples.length,
+    realLife: noteStructure.current.realLifeConnections.length
+  });
+  
+}, [board, updateBoard]);
+
+// Auto-run checker every 10 seconds
+useEffect(() => {
+  const interval = setInterval(() => {
+    if (transcriptBuffer.current.length > 0) {
+      console.log('⏰ [10-SEC TIMER] Running smart checker...');
+      setTimeout(() => {
+        try {
+          checkAndUpdateNotes();
+        } catch (error) {
+          console.error('❌ Error in smart checker:', error);
+        }
+      }, 0);
+    }
+  }, 10000); // Every 10 seconds
+
+  return () => clearInterval(interval);
+}, [checkAndUpdateNotes]);
+
+// Update the autoExtractAndWrite to just buffer (don't extract immediately)
+const autoExtractAndWrite = useCallback((text: string) => {
+  if (!text || text.trim().length < 10) return;
+  
+  // Just add to buffer - checker will process it
+  transcriptBuffer.current.push(text);
+  console.log('📝 Buffered text. Size:', transcriptBuffer.current.length);
+}, []);

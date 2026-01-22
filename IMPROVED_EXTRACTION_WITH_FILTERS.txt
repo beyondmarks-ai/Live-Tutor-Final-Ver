@@ -1,0 +1,163 @@
+// IMPROVED EXTRACTION FUNCTION WITH FILTERS
+// Replace extractNotesFromBuffer in LiveSession.tsx
+
+const extractNotesFromBuffer = useCallback(() => {
+  const fullTranscript = transcriptBuffer.current.join(' ');
+  console.log('🎯 [10-SEC BUFFER] Analyzing transcript (length:', fullTranscript.length, ')');
+  
+  // Clear buffer
+  transcriptBuffer.current = [];
+  
+  if (fullTranscript.length < 20) {
+    console.log('⏭️ Transcript too short, skipping');
+    return;
+  }
+
+  // FILTER OUT META-COMMENTARY (AI talking about what it's doing)
+  const metaPatterns = [
+    /I'm focusing on/i,
+    /I'm crafting/i,
+    /I'm creating/i,
+    /I'm writing/i,
+    /I'm going to/i,
+    /Let me write/i,
+    /I'll write/i,
+    /I will write/i,
+    /for the.*whiteboard/i,
+    /on the.*board/i,
+    /to the.*section/i
+  ];
+  
+  const hasMeta = metaPatterns.some(pattern => pattern.test(fullTranscript));
+  if (hasMeta) {
+    console.log('⏭️ Skipping meta-commentary');
+    return;
+  }
+
+  // STEP 1: Find and write HEADER (if not set)
+  if (!board.HEADER) {
+    const headerPatterns = [
+      /(?:today|aaj)\s+(?:we|hum)\s+(?:will learn|learn about|discuss|talk about|seekhenge)\s+([^.!?]{10,60})/i,
+      /(?:topic|chapter|lesson)\s+(?:is|hai)\s*:?\s*([^.!?]{10,60})/i,
+      /(?:let's|chaliye)\s+(?:understand|samjhte hain)\s+([^.!?]{10,60})/i,
+      /^([A-Z][a-zA-Z\s]{5,50})(?:\s+chapter|\s+topic|\s+lesson)/i
+    ];
+    
+    for (const pattern of headerPatterns) {
+      const match = fullTranscript.match(pattern);
+      if (match) {
+        const topic = match[1].trim();
+        console.log('📚 AUTO-DETECTED HEADER:', topic);
+        updateBoard({
+          zone: 'HEADER',
+          type: 'text',
+          content: `📚 ${topic}`
+        });
+        break;
+      }
+    }
+  }
+
+  // STEP 2: Extract SHORT, CONCISE points with emojis
+  const sentences = fullTranscript.split(/[.!?]+/).filter(s => s.trim().length > 15);
+  
+  sentences.forEach(sentence => {
+    const lower = sentence.toLowerCase().trim();
+    
+    // Skip if too long (not concise)
+    if (sentence.length > 120) return;
+    
+    // Skip filler sentences and meta-commentary
+    const skipPatterns = [
+      'i think', 'okay', 'thik hai', 'let me', 'so basically', 'you know',
+      "i'm focusing", "i'm crafting", "i'm writing", "i'm creating",
+      'for the whiteboard', 'on the board', 'to the section'
+    ];
+    if (skipPatterns.some(f => lower.includes(f))) return;
+    
+    let emoji = '🔹'; // Default
+    let shouldWrite = false;
+    let cleanSentence = sentence.trim();
+    
+    // PATTERN 1: Definitions (X is Y, X means Y)
+    const defMatch = sentence.match(/([A-Z][a-zA-Z\s]{3,30})\s+(?:is|hai|means|matlab hai)\s+([^,]{10,80})/);
+    if (defMatch) {
+      emoji = '💡';
+      cleanSentence = `${defMatch[1]}: ${defMatch[2].trim()}`;
+      shouldWrite = true;
+    }
+    
+    // PATTERN 2: Types/Categories
+    else if (lower.includes('types') || lower.includes('categories') || lower.includes('kinds') || lower.includes('classification')) {
+      emoji = '🔹';
+      shouldWrite = true;
+    }
+    
+    // PATTERN 3: Important keywords
+    else if (lower.includes('important') || lower.includes('zaruri') || lower.includes('remember') || lower.includes('yaad rakho') || lower.includes('must')) {
+      emoji = '⚡';
+      cleanSentence = cleanSentence.replace(/(?:it is |this is )?(?:important|zaruri|remember|yaad rakho)\s+(?:that |to |ki )?/gi, '').trim();
+      shouldWrite = true;
+    }
+    
+    // PATTERN 4: Examples
+    else if (lower.includes('example') || lower.includes('for instance') || lower.includes('jaise') || lower.includes('like')) {
+      emoji = '✨';
+      cleanSentence = cleanSentence.replace(/(?:for )?example[s]?:?\s*/gi, '').replace(/jaise\s+ki?\s*/gi, '').trim();
+      shouldWrite = true;
+    }
+    
+    // PATTERN 5: Formulas (has = and chemical/math symbols)
+    else if (sentence.includes('=') && (sentence.includes('→') || /[A-Z]\d/.test(sentence))) {
+      emoji = '🎯';
+      shouldWrite = true;
+    }
+    
+    // PATTERN 6: Key facts (starts with capital, has key verbs)
+    else if (/^[A-Z]/.test(sentence) && (lower.includes('are') || lower.includes('have') || lower.includes('can') || lower.includes('must'))) {
+      emoji = '🔹';
+      shouldWrite = true;
+    }
+    
+    // Write if important
+    if (shouldWrite && cleanSentence.length > 10 && cleanSentence.length < 100) {
+      console.log(`${emoji} AUTO-EXTRACTED:`, cleanSentence);
+      updateBoard({
+        zone: 'CORE',
+        type: 'text',
+        content: `${emoji} ${cleanSentence}`
+      });
+    }
+  });
+
+  console.log('✅ 10-second buffer processed!');
+}, [board, updateBoard]);
+
+
+// ASYNC WRAPPER - Run extraction in background without blocking
+const autoExtractAndWrite = useCallback((text: string) => {
+  if (!text || text.trim().length < 10) return;
+
+  // Add to buffer
+  transcriptBuffer.current.push(text);
+  console.log('📝 Added to transcript buffer. Buffer size:', transcriptBuffer.current.length);
+
+  // Check if it's time to extract notes
+  const now = Date.now();
+  const timeSinceLastExtraction = now - lastExtractionTime.current;
+
+  if (timeSinceLastExtraction >= extractionInterval && transcriptBuffer.current.length > 0) {
+    console.log('🎯 TIME TO EXTRACT! Running in background...');
+    
+    // Run extraction in background (non-blocking)
+    setTimeout(() => {
+      try {
+        extractNotesFromBuffer();
+      } catch (error) {
+        console.error('❌ Error in background extraction:', error);
+      }
+    }, 0);
+    
+    lastExtractionTime.current = now;
+  }
+}, [extractionInterval, extractNotesFromBuffer]);
