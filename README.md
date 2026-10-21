@@ -79,3 +79,10 @@ The output will be in the `dist/` directory, ready to be deployed to Vercel, Net
 ## 📄 License
 
 This project is licensed under the MIT License.
+
+<!-- beyond-marks-credit:start -->
+---
+### Built by Beyond Marks AI Academy
+
+Developed by **Rakesh Kumar** at [Beyond Marks AI Academy](https://beyondmarks.ai).
+<!-- beyond-marks-credit:end -->
